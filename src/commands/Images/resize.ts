@@ -17,8 +17,9 @@
 
 import { fetch } from "@util/helpers";
 import { PermissionString } from "discord.js";
+import { NitroTiers } from "../../util/constants";
 import { bytesToHumanReadable, parseBytes, reduceSize } from "../../util/sharpUtils";
-import { Arguments, ArgumentTypes } from "../CommandArguments";
+import { ArgumentTypes, ICommandArgs } from "../CommandArguments";
 import { CommandContext } from "../CommandContext";
 import { ArgumentError, CommandError } from "../CommandErrors";
 import { IBaseCommand } from "../ICommand";
@@ -30,18 +31,13 @@ export default class Command implements IBaseCommand {
 	public guildOnly = false;
 	public userPermissions: PermissionString[] = [];
 	public clientPermissions: PermissionString[] = ["ATTACH_FILES"];
-	public args: Arguments = {
+	public args: ICommandArgs = {
 		size: { type: ArgumentTypes.String, default: "256KB", description: "Size to resize to. Format: 100B/10.7KB/2MB" },
-		url: { type: ArgumentTypes.Url, description: "Url of file", optional: true },
-		startAt512: {
-			type: ArgumentTypes.Bool,
-			description: "Start at 512px instead of original image width for faster downscaling",
-			optional: true,
-			default: true
-		}
+		url: { type: ArgumentTypes.Url, description: "Url of image to resize", optional: true }
 	};
+	public flags: { maxRes: "Start with original image width instead of 512px. Slower" };
 
-	public async callback(ctx: CommandContext, { size, url, startAt512 }: Args): Promise<unknown> {
+	public async callback(ctx: CommandContext, { size, url, maxRes }: Args): Promise<unknown> {
 		const bytes = parseBytes(size);
 		if (!bytes) return ctx.reply(`Invalid size \`${size}\``);
 
@@ -58,11 +54,16 @@ export default class Command implements IBaseCommand {
 		if (!buffer) throw new CommandError("I was unable to fetch that file, sorry.");
 
 		try {
-			const { originalSize, newSize, format, buffer: attachment } = await reduceSize(buffer, bytes, startAt512);
+			const { originalSize, newSize, format, buffer: attachment } = await reduceSize(buffer, bytes, !maxRes);
 
 			if (!newSize) {
 				return ctx.reply(`File is already smaller than ${bytesToHumanReadable(bytes)} (${bytesToHumanReadable(originalSize)})`);
+			} else {
+				const nitroLevel = ctx.guild?.premiumTier.toString() ?? "0";
+				const limit = NitroTiers[nitroLevel as keyof typeof NitroTiers];
+				if (newSize > limit.uploadSizeLimit) return ctx.reply(`That file is too large (${bytesToHumanReadable(newSize)}), sorry :(\n\nTry a smaller size`);
 			}
+
 			name ||= `RESIZED-${Date.now().toString(16)}.${format}`;
 
 			return ctx.reply(`Resized from ${bytesToHumanReadable(originalSize)} to ${bytesToHumanReadable(newSize)}`, { files: [{ attachment, name }] });
@@ -76,5 +77,5 @@ export default class Command implements IBaseCommand {
 interface Args {
 	size: string;
 	url?: string;
-	startAt512: boolean;
+	maxRes?: boolean;
 }

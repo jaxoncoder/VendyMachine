@@ -16,7 +16,7 @@
  */
 
 import { PermissionString } from "discord.js";
-import { Arguments } from "./CommandArguments";
+import { ICommandArgs } from "./CommandArguments";
 import { CommandContext } from "./CommandContext";
 
 export interface IBaseCommand {
@@ -26,7 +26,8 @@ export interface IBaseCommand {
 	guildOnly: boolean;
 	userPermissions: PermissionString[];
 	clientPermissions: PermissionString[];
-	args: Arguments;
+	args: ICommandArgs;
+	flags?: Record<string, string>;
 	callback(ctx: CommandContext, args: Record<string, any>): Promise<unknown>;
 }
 
