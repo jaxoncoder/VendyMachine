@@ -30,7 +30,7 @@ export default class Command implements IBaseCommand {
 	public userPermissions: PermissionString[] = [];
 	public clientPermissions: PermissionString[] = [];
 	public args: ICommandArgs = {
-		id: { type: ArgTypes.String, description: "Alternatively, you may specify the user ID of a bot you wish to invite", optional: true }
+		id: { type: ArgTypes.String, description: "user id of bot to invite", optional: true }
 	};
 
 	public async callback(ctx: CommandContext, { id }: Args) {
